@@ -32,6 +32,101 @@ This node uses n8n HTTP Request predefined credential type `gmailOAuth2`.
 
 When `simulateExternalCalls` is `false`, the workflow first calls `List Gmail Labels API` to build a live label catalog before generating Gmail modify requests.
 
+## Import + first live-run checklist
+
+Use this checklist before enabling real external calls.
+
+1. Import [lunch-email-to-calendar.workflow.json](./lunch-email-to-calendar.workflow.json) into n8n.
+2. Open `Create Calendar Event API` and select the Google Calendar OAuth credential (replace the placeholder credential values in the imported node).
+3. Open `List Gmail Labels API` and `Apply Gmail Labels API` and select the Gmail OAuth credential (replace placeholder credential values in both nodes).
+4. In `Sample Input`, keep `simulateExternalCalls: true` for an initial dry run.
+5. Execute once and confirm `Run Result Output` shows `simulated: true`.
+6. Switch `simulateExternalCalls` to `false`.
+7. Execute a controlled test message and verify:
+   - one all-day calendar event per diner/date row
+   - `Run Result Output` shows `labelApplied: true` for non-review success paths
+   - Gmail labels were updated as expected
+8. Re-run with the same message and verify no duplicate events were created.
+
+### Manual verification cases
+
+Use representative messages and check `Run Result Output` after each run:
+
+- Matching, valid vendor email with 2 meals for same diner on different dates.
+- Non-matching sender/subject (should be ignored).
+- Malformed or ambiguous date row (should route to review path).
+- Duplicate message ID or duplicate entry keys (should not create extra calendar events).
+
+### Interpreting final output
+
+`Run Result Output` includes:
+
+- `status`: workflow outcome (`completed`, `partial-failure`, `review`, `ignored`, etc.)
+- `simulated`: whether real Google API calls were skipped
+- `labelApplied`: whether a label modify request was applied
+- `missingLabels`: labels referenced by commands but not found in Gmail label catalog
+- `errorReason`: explicit reason when the run could not apply labels or complete as expected
+
+## Operator quick troubleshooting (node-by-node)
+
+Use this section during manual runs when execution stops or output is unexpected.
+
+### `Plan Run`
+
+Symptoms:
+- `status: review` with date or table parsing reasons
+- `status: ignored` for messages you expected to process
+
+Actions:
+- Confirm sender and subject match the configured filter (`info@nslunch.ca` and `School lunches: Order Confirmation`).
+- Confirm the email still contains the expected `Diner | Date | Meal` table shape.
+- Check `reviewItems` details in output to identify the specific row and reason.
+
+### `Create Calendar Event API`
+
+Symptoms:
+- Calendar event not created when `simulateExternalCalls` is `false`
+- HTTP 401/403/404 errors from Google Calendar API
+
+Actions:
+- Re-open the node and verify credential assignment (replace placeholder credential values).
+- Verify the calendar credential account has access to `koorzenfamilie@gmail.com`.
+- Confirm request payload exists in upstream `Build Calendar Request` output (`calendarRequest.calendarId`, `body.summary`, `body.start.date`, `body.end.date`).
+
+### `List Gmail Labels API`
+
+Symptoms:
+- Downstream output indicates missing labels unexpectedly
+- HTTP auth/scope failures
+
+Actions:
+- Verify Gmail credential is connected and valid.
+- Confirm Gmail scope includes `gmail.modify`.
+- Re-run once to refresh label catalog after creating/renaming labels in Gmail.
+
+### `Apply Gmail Labels API`
+
+Symptoms:
+- `labelApplied: false` with non-empty `missingLabels`
+- Label updates do not appear in Gmail
+
+Actions:
+- Check `missingLabels` in `Run Result Output`.
+- Create missing labels in Gmail (or adjust configured label names).
+- Re-run after confirming `List Gmail Labels API` returns those labels.
+
+### `Run Result Output`
+
+Symptoms:
+- `status: partial-failure`
+- `errorReason` present
+
+Actions:
+- Use `status` + `errorReason` as the primary triage signal.
+- For calendar-related failures, inspect `Create Calendar Event API` execution data.
+- For label-related failures, inspect `List Gmail Labels API` and `Apply Gmail Labels API` execution data.
+- Re-run after corrective action; dedupe logic should prevent duplicate event creation for already-successful entries.
+
 ## Gmail credential setup (n8n + Google Cloud)
 
 Use this runbook when setting up credentials for a new user.

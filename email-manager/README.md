@@ -30,6 +30,8 @@ When you are ready to execute real Gmail label updates, configure the `Apply Gma
 
 This node uses n8n HTTP Request predefined credential type `gmailOAuth2`.
 
+When `simulateExternalCalls` is `false`, the workflow first calls `List Gmail Labels API` to build a live label catalog before generating Gmail modify requests.
+
 ## Gmail credential setup (n8n + Google Cloud)
 
 Use this runbook when setting up credentials for a new user.

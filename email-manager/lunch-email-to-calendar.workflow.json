@@ -459,6 +459,88 @@
         3720,
         320
       ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "version": 2,
+            "leftValue": "",
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "gmail-label-catalog-api-condition",
+              "leftValue": "={{ $json.simulateExternalCalls === false }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "2bf06e69-a98f-4da7-b77d-67d5de3d15b7",
+      "name": "Gmail Label Catalog API Required?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2760,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=https://gmail.googleapis.com/gmail/v1/users/me/labels",
+        "method": "GET",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "gmailOAuth2"
+      },
+      "id": "f7723d1c-4a4a-45d0-a9e7-3bf8458a55ec",
+      "name": "List Gmail Labels API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3000,
+        120
+      ],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "REPLACE_GMAIL_OAUTH2_CREDENTIAL_ID",
+          "name": "REPLACE_GMAIL_OAUTH2_CREDENTIAL_NAME"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const source = $('Gmail Label Catalog API Required?').item.json;\nconst apiLabels = Array.isArray($json.labels) ? $json.labels : [];\n\nconst gmailLabelCatalog = apiLabels\n  .map((label) => ({\n    id: String(label?.id ?? '').trim(),\n    name: String(label?.name ?? '').trim(),\n  }))\n  .filter((label) => label.id && label.name);\n\nreturn [{\n  json: {\n    ...source,\n    gmailLabelCatalog,\n  },\n}];"
+      },
+      "id": "bb743795-4c34-4436-a484-f54307ae1fd5",
+      "name": "Normalize Gmail Label Catalog From API",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3240,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const source = $input.first().json;\n\nreturn [{\n  json: {\n    ...source,\n    gmailLabelCatalog: Array.isArray(source.gmailLabelCatalog) ? source.gmailLabelCatalog : [],\n  },\n}];"
+      },
+      "id": "0ba5e9a9-89a9-4514-b331-5c961f927e77",
+      "name": "Use Provided Gmail Label Catalog",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3000,
+        280
+      ]
     }
   ],
   "connections": {
@@ -604,7 +686,7 @@
       "main": [
         [
           {
-            "node": "Build Gmail Modify Request",
+            "node": "Gmail Label Catalog API Required?",
             "type": "main",
             "index": 0
           }
@@ -615,7 +697,7 @@
       "main": [
         [
           {
-            "node": "Build Gmail Modify Request",
+            "node": "Gmail Label Catalog API Required?",
             "type": "main",
             "index": 0
           }
@@ -729,6 +811,57 @@
         [
           {
             "node": "Run Result Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail Label Catalog API Required?": {
+      "main": [
+        [
+          {
+            "node": "List Gmail Labels API",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Use Provided Gmail Label Catalog",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List Gmail Labels API": {
+      "main": [
+        [
+          {
+            "node": "Normalize Gmail Label Catalog From API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Gmail Label Catalog From API": {
+      "main": [
+        [
+          {
+            "node": "Build Gmail Modify Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Use Provided Gmail Label Catalog": {
+      "main": [
+        [
+          {
+            "node": "Build Gmail Modify Request",
             "type": "main",
             "index": 0
           }

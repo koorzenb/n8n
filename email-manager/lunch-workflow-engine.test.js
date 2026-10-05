@@ -70,6 +70,38 @@ const sampleHtml = `
 {
   const planning = runPlanningStep({
     gmailMessage: {
+      id: 'msg-ignored',
+      internalDate: String(Date.parse('2026-10-01T12:00:00Z')),
+      payload: {
+        headers: [
+          { name: 'From', value: 'someone-else@example.com' },
+          { name: 'Subject', value: 'School lunches: Order Confirmation' },
+        ],
+        parts: [{ mimeType: 'text/html', body: { data: toBase64Url(sampleHtml) } }],
+      },
+    },
+    calendarId: 'koorzenfamilie@gmail.com',
+    labels: {
+      processed: 'n8n/lunch-processed',
+      review: 'n8n/lunch-review',
+      failed: 'n8n/lunch-failed',
+    },
+    state: {
+      processedMessageIds: [],
+      processedEntryKeys: [],
+      reviewMessageIds: [],
+      failedMessageIds: [],
+    },
+  });
+
+  assert.equal(planning.status, 'ignored');
+  assert.equal(planning.ignoreReason, 'sender-mismatch');
+  assert.equal(planning.calendarCommands.length, 0);
+}
+
+{
+  const planning = runPlanningStep({
+    gmailMessage: {
       payload: {
         headers: [{ name: 'Date', value: 'invalid-date' }],
       },

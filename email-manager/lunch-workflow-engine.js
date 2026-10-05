@@ -1,5 +1,6 @@
 'use strict';
 
+const { DEFAULT_RULES, evaluateGmailMessageFilter } = require('./gmail-message-filter');
 const { normalizeGmailMessage } = require('./gmail-message-normalizer');
 const { completeWorkflowRun, planWorkflowRun } = require('./lunch-workflow-runtime');
 
@@ -17,6 +18,19 @@ function runPlanningStep(input) {
       calendarCommands: [],
       labelCommands: [{ action: 'add', labelName: input.labels?.review || 'n8n/lunch-review' }],
       state: input.state,
+    };
+  }
+
+  const filterResult = evaluateGmailMessageFilter(normalized.value, input.filterRules || DEFAULT_RULES);
+  if (!filterResult.matches) {
+    return {
+      status: 'ignored',
+      normalized: normalized.value,
+      reviewItems: [],
+      calendarCommands: [],
+      labelCommands: [],
+      state: input.state,
+      ignoreReason: filterResult.reason,
     };
   }
 

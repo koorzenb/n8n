@@ -359,7 +359,8 @@
           "id": "REPLACE_GOOGLE_OAUTH2_CREDENTIAL_ID",
           "name": "REPLACE_GOOGLE_OAUTH2_CREDENTIAL_NAME"
         }
-      }
+      },
+      "onError": "continueErrorOutput"
     },
     {
       "parameters": {
@@ -431,7 +432,8 @@
           "id": "REPLACE_GMAIL_OAUTH2_CREDENTIAL_ID",
           "name": "REPLACE_GMAIL_OAUTH2_CREDENTIAL_NAME"
         }
-      }
+      },
+      "onError": "continueErrorOutput"
     },
     {
       "parameters": {
@@ -514,7 +516,8 @@
           "id": "REPLACE_GMAIL_OAUTH2_CREDENTIAL_ID",
           "name": "REPLACE_GMAIL_OAUTH2_CREDENTIAL_NAME"
         }
-      }
+      },
+      "onError": "continueErrorOutput"
     },
     {
       "parameters": {
@@ -540,6 +543,45 @@
       "position": [
         3000,
         280
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const source = $('Build Calendar Request').item.json;\nconst errorPayload = $input.first().json;\n\nreturn [{\n  json: {\n    created: false,\n    messageId: source.messageId,\n    entryKey: source.entryKey,\n    labels: source.labels,\n    allEntryKeys: source.allEntryKeys,\n    calendarRequest: source.calendarRequest,\n    calendarResult: {\n      simulated: false,\n      error: errorPayload,\n    },\n    errorReason: 'calendar-api-error',\n    gmailLabelCatalog: Array.isArray(source.gmailLabelCatalog) ? source.gmailLabelCatalog : [],\n    simulateExternalCalls: source.simulateExternalCalls !== false,\n  },\n}];"
+      },
+      "id": "ce72d5a0-5d16-4533-a59c-da212a2419ad",
+      "name": "Normalize Calendar API Error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2760,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const source = $('Gmail Label Catalog API Required?').item.json;\nconst errorPayload = $input.first().json;\n\nreturn [{\n  json: {\n    ...source,\n    gmailLabelCatalog: Array.isArray(source.gmailLabelCatalog) ? source.gmailLabelCatalog : [],\n    labelCatalogError: errorPayload,\n  },\n}];"
+      },
+      "id": "0f9cf026-c745-49d1-a74f-ac03cb87ff65",
+      "name": "Fallback Gmail Label Catalog On API Error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3240,
+        280
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const source = $('Build Gmail Modify Request').item.json;\nconst errorPayload = $input.first().json;\n\nreturn [{\n  json: {\n    labelApplied: false,\n    messageId: source.messageId,\n    status: source.status,\n    noop: true,\n    modifyRequest: source.modifyRequest,\n    missingLabels: source.missingLabels,\n    simulated: false,\n    errorReason: 'gmail-label-api-error',\n    apiError: errorPayload,\n  },\n}];"
+      },
+      "id": "0ba52cc5-14d1-4075-b136-38eb86bf83e0",
+      "name": "Normalize Gmail Label API Error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3480,
+        360
       ]
     }
   ],
@@ -741,6 +783,13 @@
             "type": "main",
             "index": 0
           }
+        ],
+        [
+          {
+            "node": "Normalize Calendar API Error",
+            "type": "main",
+            "index": 0
+          }
         ]
       ]
     },
@@ -789,6 +838,13 @@
         [
           {
             "node": "Normalize Gmail Label API Result",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Normalize Gmail Label API Error",
             "type": "main",
             "index": 0
           }
@@ -843,6 +899,13 @@
             "type": "main",
             "index": 0
           }
+        ],
+        [
+          {
+            "node": "Fallback Gmail Label Catalog On API Error",
+            "type": "main",
+            "index": 0
+          }
         ]
       ]
     },
@@ -862,6 +925,39 @@
         [
           {
             "node": "Build Gmail Modify Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Calendar API Error": {
+      "main": [
+        [
+          {
+            "node": "Finalize and Persist State",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fallback Gmail Label Catalog On API Error": {
+      "main": [
+        [
+          {
+            "node": "Build Gmail Modify Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Gmail Label API Error": {
+      "main": [
+        [
+          {
+            "node": "Run Result Output",
             "type": "main",
             "index": 0
           }

@@ -92,6 +92,7 @@ Actions:
 - Re-open the node and verify credential assignment (replace placeholder credential values).
 - Verify the calendar credential account has access to `koorzenfamilie@gmail.com`.
 - Confirm request payload exists in upstream `Build Calendar Request` output (`calendarRequest.calendarId`, `body.summary`, `body.start.date`, `body.end.date`).
+- Check `Normalize Calendar API Error` output for structured API error context when requests fail.
 
 ### `List Gmail Labels API`
 
@@ -103,6 +104,7 @@ Actions:
 - Verify Gmail credential is connected and valid.
 - Confirm Gmail scope includes `gmail.modify`.
 - Re-run once to refresh label catalog after creating/renaming labels in Gmail.
+- If the API call fails, the workflow falls back through `Fallback Gmail Label Catalog On API Error`; inspect that node output for error details.
 
 ### `Apply Gmail Labels API`
 
@@ -114,6 +116,7 @@ Actions:
 - Check `missingLabels` in `Run Result Output`.
 - Create missing labels in Gmail (or adjust configured label names).
 - Re-run after confirming `List Gmail Labels API` returns those labels.
+- If the API call itself fails, inspect `Normalize Gmail Label API Error` for structured error payload.
 
 ### `Run Result Output`
 

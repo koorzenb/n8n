@@ -277,6 +277,33 @@
         2520,
         520
       ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const source = $input.first().json;\nconst labelCommands = Array.isArray(source.labelCommands) ? source.labelCommands : [];\n\nif (labelCommands.length === 0) {\n  return [{\n    json: {\n      messageId: source.messageId,\n      labelAction: 'none',\n      labelName: '',\n      status: source.status,\n      noop: true,\n    },\n  }];\n}\n\nreturn labelCommands.map((command) => ({\n  json: {\n    messageId: source.messageId,\n    status: source.status,\n    labelAction: command.action,\n    labelName: command.labelName,\n    provider: command.provider || 'gmail',\n    noop: false,\n  },\n}));"
+      },
+      "id": "3c867649-a544-4267-bf58-5e37d17e6287",
+      "name": "Expand Label Commands",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2760,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={\n  \"labelApplied\": {{$json.noop ? false : true}},\n  \"messageId\": $json.messageId,\n  \"status\": $json.status,\n  \"provider\": $json.provider,\n  \"action\": $json.labelAction,\n  \"labelName\": $json.labelName,\n  \"noop\": $json.noop\n}"
+      },
+      "id": "6f3e8f06-98d3-4342-91e2-b1dc8437805c",
+      "name": "Apply Gmail Label Placeholder",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3000,
+        360
+      ]
     }
   ],
   "connections": {
@@ -423,6 +450,39 @@
         [
           {
             "node": "Finalize and Persist State",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Review Output": {
+      "main": [
+        [
+          {
+            "node": "Expand Label Commands",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Finalize and Persist State": {
+      "main": [
+        [
+          {
+            "node": "Expand Label Commands",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Expand Label Commands": {
+      "main": [
+        [
+          {
+            "node": "Apply Gmail Label Placeholder",
             "type": "main",
             "index": 0
           }

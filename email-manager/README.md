@@ -4,6 +4,32 @@ This project converts lunch order confirmation emails into all-day Google Calend
 
 See implementation details in [PLAN.md](./PLAN.md) and environment reference values in [.env.example](./.env.example).
 
+## Current scaffold execution mode
+
+The workflow export currently defaults to `simulateExternalCalls: true` in the sample input node. In this mode:
+
+- calendar requests are built and validated
+- Gmail label modify payloads are built
+- external Google API calls are **not** executed
+
+Set `simulateExternalCalls` to `false` only after wiring and validating the real n8n Google Calendar/Gmail execution nodes in your n8n instance.
+
+The workflow now ends in `Run Result Output`, which provides a normalized final status payload for manual runs and troubleshooting.
+
+When you are ready to execute real Calendar API calls, configure the `Create Calendar Event API` node credential placeholders:
+
+- `REPLACE_GOOGLE_OAUTH2_CREDENTIAL_ID`
+- `REPLACE_GOOGLE_OAUTH2_CREDENTIAL_NAME`
+
+This node uses n8n HTTP Request predefined credential type `googleOAuth2Api`.
+
+When you are ready to execute real Gmail label updates, configure the `Apply Gmail Labels API` node credential placeholders:
+
+- `REPLACE_GMAIL_OAUTH2_CREDENTIAL_ID`
+- `REPLACE_GMAIL_OAUTH2_CREDENTIAL_NAME`
+
+This node uses n8n HTTP Request predefined credential type `gmailOAuth2`.
+
 ## Gmail credential setup (n8n + Google Cloud)
 
 Use this runbook when setting up credentials for a new user.

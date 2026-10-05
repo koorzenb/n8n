@@ -198,6 +198,8 @@ const source = $input.first().json;
 const messageId = String(source.messageId ?? '').trim();
 const from = String(source.from ?? '').toLowerCase();
 const subject = String(source.subject ?? '').toLowerCase();
+const simulateExternalCalls = source.simulateExternalCalls !== false;
+const gmailLabelCatalog = Array.isArray(source.gmailLabelCatalog) ? source.gmailLabelCatalog : [];
 const labels = {
   processed: source.labels?.processed || 'n8n/lunch-processed',
   review: source.labels?.review || 'n8n/lunch-review',
@@ -216,6 +218,9 @@ if (!from.includes(expectedSender) || !subject.includes(expectedSubject)) {
     labelCommands: [],
     pendingEvents: [],
     allEntryKeys: [],
+    simulateExternalCalls,
+    gmailLabelCatalog,
+    labels,
   } }];
 }
 
@@ -241,6 +246,9 @@ if (!messageId) {
     labelCommands: [{ action: 'add', labelName: labels.review }],
     pendingEvents: [],
     allEntryKeys: [],
+    simulateExternalCalls,
+    gmailLabelCatalog,
+    labels,
   } }];
 }
 
@@ -252,6 +260,9 @@ if (processedMessageIds.has(messageId)) {
     labelCommands: [],
     pendingEvents: [],
     allEntryKeys: [],
+    simulateExternalCalls,
+    gmailLabelCatalog,
+    labels,
   } }];
 }
 
@@ -266,6 +277,9 @@ if (!table) {
     labelCommands: [{ action: 'add', labelName: labels.review }],
     pendingEvents: [],
     allEntryKeys: [],
+    simulateExternalCalls,
+    gmailLabelCatalog,
+    labels,
   } }];
 }
 
@@ -341,6 +355,9 @@ if (reviewItems.length > 0) {
     labelCommands: [{ action: 'add', labelName: labels.review }],
     pendingEvents: [],
     allEntryKeys: [],
+    simulateExternalCalls,
+    gmailLabelCatalog,
+    labels,
   } }];
 }
 
@@ -375,4 +392,6 @@ return [{ json: {
   allEntryKeys: pendingEvents.map((draft) => draft.entryKey),
   calendarId: source.calendarId,
   labels,
+  simulateExternalCalls,
+  gmailLabelCatalog,
 } }];

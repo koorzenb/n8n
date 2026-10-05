@@ -8,6 +8,13 @@ This repository contains multiple independent n8n automation projects. Treat eac
 - Follow the README/plan/docs in the specific project folder you are changing.
 - Avoid cross-project edits unless the request explicitly requires shared behavior.
 
+## Low-usage defaults
+
+- Follow [.github/instructions/copilot-low-usage-playbook.md](./instructions/copilot-low-usage-playbook.md) for prompt and execution style.
+- Prefer normal chat for single-file or small-scope work; use agent mode only when work clearly spans 3 or more files or needs repeated search/edit/validate loops.
+- Keep responses concise by default and include only the minimum context needed to complete the current task.
+- If a request grows beyond 6 steps or requires broad refactoring, stop and ask before continuing.
+
 ## Safety and secrets
 
 - Never commit secrets, tokens, cookies, private keys, or `.env` values.

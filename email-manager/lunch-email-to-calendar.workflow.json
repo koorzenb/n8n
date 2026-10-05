@@ -50,6 +50,52 @@
           },
           "conditions": [
             {
+              "id": "ignored-condition",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "ignored",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "4f38af8d-7a92-4ef0-bfef-c8c9429f8d52",
+      "name": "Ignored Message?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        860,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={\n  \"status\": \"ignored\",\n  \"messageId\": $json.messageId,\n  \"ignoreReason\": $json.ignoreReason,\n  \"summary\": \"Message did not match expected sender/subject filters.\"\n}"
+      },
+      "id": "7f6ef90a-1b2f-4f87-b35d-e11b2f4ca5a1",
+      "name": "Ignored Output",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1080,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "version": 2,
+            "leftValue": "",
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
               "id": "review-condition",
               "leftValue": "={{ $json.status }}",
               "rightValue": "review",
@@ -67,7 +113,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        860,
+        1080,
         300
       ]
     },
@@ -81,7 +127,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        1080,
+        1320,
         180
       ]
     },
@@ -113,7 +159,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        1080,
+        1320,
         420
       ]
     },
@@ -127,7 +173,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        1320,
+        1560,
         360
       ]
     },
@@ -140,7 +186,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1320,
+        1560,
         520
       ]
     },
@@ -154,7 +200,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        1560,
+        1800,
         520
       ]
     },
@@ -168,7 +214,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        1800,
+        2040,
         520
       ]
     },
@@ -181,7 +227,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2040,
+        2280,
         520
       ]
     }
@@ -211,6 +257,24 @@
     },
     "Plan Run": {
       "main": [
+        [
+          {
+            "node": "Ignored Message?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ignored Message?": {
+      "main": [
+        [
+          {
+            "node": "Ignored Output",
+            "type": "main",
+            "index": 0
+          }
+        ],
         [
           {
             "node": "Needs Review?",

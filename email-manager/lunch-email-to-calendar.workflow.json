@@ -1,0 +1,279 @@
+{
+  "name": "Lunch Email to Calendar (Scaffold)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "b69f7a56-e66d-4b56-81f5-c7afcb57e4bb",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        200,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "{\n  \"messageId\": \"gmail-msg-123\",\n  \"receivedDate\": \"2026-10-01T12:00:00Z\",\n  \"html\": \"<table><thead><tr><th>Diner</th><th>Date</th><th>Meal</th></tr></thead><tbody><tr><td rowspan=\\\"2\\\">Adriaan</td><td>Monday, October 5</td><td>Chicken Fried Rice</td></tr><tr><td>Wednesday, October 7</td><td>Pasta</td></tr></tbody></table>\",\n  \"processedMessageIds\": [],\n  \"processedEntryKeys\": []\n}"
+      },
+      "id": "17fa97ce-1425-49e3-99f3-f810788f179f",
+      "name": "Sample Input",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        420,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "function normalizeValue(value) {\n  return String(value ?? '').trim().replace(/\\s+/g, ' ').toLowerCase();\n}\n\nfunction decodeHtmlEntities(value) {\n  const namedEntities = {\n    '&amp;': '&',\n    '&lt;': '<',\n    '&gt;': '>',\n    '&quot;': '\"',\n    '&#39;': \"'\",\n    '&nbsp;': ' ',\n  };\n\n  return String(value ?? '')\n    .replace(/&(?:amp|lt|gt|quot|#39|nbsp);/gi, (entity) => namedEntities[entity.toLowerCase()] ?? entity)\n    .replace(/&#(\\d+);/g, (_match, decimalCode) => String.fromCharCode(Number.parseInt(decimalCode, 10)));\n}\n\nfunction htmlToText(htmlFragment) {\n  return decodeHtmlEntities(\n    String(htmlFragment ?? '')\n      .replace(/<img\\b[^>]*>/gi, '')\n      .replace(/<br\\s*\\/?>/gi, ' ')\n      .replace(/<\\/?[^>]+>/g, ' ')\n      .replace(/\\s+/g, ' ')\n      .trim(),\n  );\n}\n\nfunction extractRows(tableHtml) {\n  return tableHtml.match(/<tr\\b[\\s\\S]*?<\\/tr>/gi) ?? [];\n}\n\nfunction extractCells(rowHtml) {\n  const cells = [];\n  const cellRegex = /<t[dh]\\b([^>]*)>([\\s\\S]*?)<\\/t[dh]>/gi;\n  let match = cellRegex.exec(rowHtml);\n  while (match) {\n    const rowSpanMatch = (match[1] ?? '').match(/rowspan\\s*=\\s*[\"']?(\\d+)/i);\n    cells.push({\n      text: htmlToText(match[2] ?? ''),\n      rowSpan: rowSpanMatch ? Number.parseInt(rowSpanMatch[1], 10) : 1,\n    });\n    match = cellRegex.exec(rowHtml);\n  }\n  return cells;\n}\n\nfunction isHeaderRow(cells) {\n  return cells.every((cell) => /^(diner|student|name|date|day|meal)$/i.test(cell.text));\n}\n\nfunction extractTargetTable(html) {\n  const tables = String(html ?? '').match(/<table\\b[\\s\\S]*?<\\/table>/gi) ?? [];\n  if (tables.length === 0) {\n    return null;\n  }\n\n  for (const table of tables) {\n    const rows = extractRows(table);\n    for (const row of rows) {\n      const cells = extractCells(row);\n      if (cells.length > 0 && isHeaderRow(cells)) {\n        return table;\n      }\n    }\n  }\n\n  return tables[0];\n}\n\nconst WEEKDAY_TO_INDEX = {\n  sunday: 0, sun: 0,\n  monday: 1, mon: 1,\n  tuesday: 2, tue: 2, tues: 2,\n  wednesday: 3, wed: 3,\n  thursday: 4, thu: 4, thur: 4, thurs: 4,\n  friday: 5, fri: 5,\n  saturday: 6, sat: 6,\n};\n\nconst MONTH_TO_INDEX = {\n  january: 1, jan: 1,\n  february: 2, feb: 2,\n  march: 3, mar: 3,\n  april: 4, apr: 4,\n  may: 5,\n  june: 6, jun: 6,\n  july: 7, jul: 7,\n  august: 8, aug: 8,\n  september: 9, sep: 9, sept: 9,\n  october: 10, oct: 10,\n  november: 11, nov: 11,\n  december: 12, dec: 12,\n};\n\nfunction normalizeWeekday(weekdayText) {\n  const normalized = String(weekdayText ?? '').trim().toLowerCase().replace(/\\./g, '');\n  return WEEKDAY_TO_INDEX[normalized] ?? null;\n}\n\nfunction normalizeDateAndWeekday(dateText) {\n  const normalized = String(dateText ?? '').trim();\n  const leadingWeekdayMatch = normalized.match(/^(sun|sunday|mon|monday|tue|tues|tuesday|wed|wednesday|thu|thur|thurs|thursday|fri|friday|sat|saturday)\\.?[,]?\\s+(.+)$/i);\n  if (leadingWeekdayMatch) {\n    return {\n      weekdayText: leadingWeekdayMatch[1],\n      monthDayText: leadingWeekdayMatch[2],\n    };\n  }\n  return { weekdayText: '', monthDayText: normalized };\n}\n\nfunction parseMonthDay(monthDayText) {\n  const cleaned = String(monthDayText ?? '').trim().replace(',', ' ').replace(/\\s+/g, ' ');\n  const match = cleaned.match(/^([A-Za-z]+)\\s+(\\d{1,2})$/);\n  if (!match) {\n    return { ok: false, reason: 'invalid-month-day' };\n  }\n\n  const month = MONTH_TO_INDEX[match[1].toLowerCase()];\n  const day = Number.parseInt(match[2], 10);\n\n  if (!month || !Number.isInteger(day) || day < 1) {\n    return { ok: false, reason: 'invalid-month-day' };\n  }\n\n  const maxDaysByMonth = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];\n  if (day > maxDaysByMonth[month - 1]) {\n    return { ok: false, reason: 'invalid-month-day' };\n  }\n\n  return { ok: true, month, day };\n}\n\nfunction inferDate(receivedDateInput, monthDayText, weekdayText) {\n  const receivedDateRaw = new Date(receivedDateInput);\n  if (Number.isNaN(receivedDateRaw.getTime())) {\n    return { ok: false, reason: 'invalid-received-date' };\n  }\n\n  const receivedDate = new Date(Date.UTC(receivedDateRaw.getUTCFullYear(), receivedDateRaw.getUTCMonth(), receivedDateRaw.getUTCDate()));\n  const parsed = parseMonthDay(monthDayText);\n  if (!parsed.ok) {\n    return parsed;\n  }\n\n  const weekdayIndex = normalizeWeekday(weekdayText);\n  if (weekdayIndex === null) {\n    return { ok: false, reason: 'invalid-weekday' };\n  }\n\n  let candidate = null;\n  for (let yearOffset = 0; yearOffset <= 8; yearOffset += 1) {\n    const year = receivedDate.getUTCFullYear() + yearOffset;\n    const probe = new Date(Date.UTC(year, parsed.month - 1, parsed.day));\n    const exact = probe.getUTCMonth() + 1 === parsed.month && probe.getUTCDate() === parsed.day;\n    if (!exact) {\n      continue;\n    }\n    if (probe > receivedDate) {\n      candidate = probe;\n      break;\n    }\n  }\n\n  if (!candidate) {\n    return { ok: false, reason: 'invalid-calendar-date' };\n  }\n\n  if (candidate.getUTCDay() !== weekdayIndex) {\n    return { ok: false, reason: 'weekday-mismatch' };\n  }\n\n  return { ok: true, isoDate: candidate.toISOString().slice(0, 10) };\n}\n\nfunction buildEntryKey(entry) {\n  return `${normalizeValue(entry.diner)}|${entry.date}|${normalizeValue(entry.meal)}`;\n}\n\nfunction addOneDayIso(dateIso) {\n  const date = new Date(`${dateIso}T00:00:00Z`);\n  date.setUTCDate(date.getUTCDate() + 1);\n  return date.toISOString().slice(0, 10);\n}\n\nconst source = $input.first().json;\nconst table = extractTargetTable(source.html);\nif (!table) {\n  return [{ json: { status: 'review', reviewItems: [{ rowNumber: 0, reason: 'missing-table', detail: 'No HTML table found.' }], eventDrafts: [] } }];\n}\n\nconst processedMessageIds = new Set(Array.isArray(source.processedMessageIds) ? source.processedMessageIds.map(String) : []);\nconst processedEntryKeys = new Set(Array.isArray(source.processedEntryKeys) ? source.processedEntryKeys.map(String) : []);\nconst messageId = String(source.messageId ?? '').trim();\n\nif (!messageId) {\n  return [{ json: { status: 'review', reviewItems: [{ rowNumber: 0, reason: 'missing-message-id', detail: 'Missing Gmail message ID.' }], eventDrafts: [] } }];\n}\n\nif (processedMessageIds.has(messageId)) {\n  return [{ json: { status: 'already-processed', reviewItems: [], eventDrafts: [] } }];\n}\n\nconst rows = extractRows(table);\nconst entries = [];\nconst reviewItems = [];\nlet activeDiner = '';\nlet dinerRowsRemaining = 0;\n\nfor (let rowIndex = 0; rowIndex < rows.length; rowIndex += 1) {\n  const rowNumber = rowIndex + 1;\n  const cells = extractCells(rows[rowIndex]);\n  if (cells.length === 0 || isHeaderRow(cells)) {\n    continue;\n  }\n\n  let diner = '';\n  let dateText = '';\n  let meal = '';\n\n  if (cells.length === 3) {\n    diner = cells[0].text;\n    dateText = cells[1].text;\n    meal = cells[2].text;\n    activeDiner = diner;\n    dinerRowsRemaining = Math.max(cells[0].rowSpan - 1, 0);\n  } else if (cells.length === 2 && activeDiner && dinerRowsRemaining > 0) {\n    diner = activeDiner;\n    dateText = cells[0].text;\n    meal = cells[1].text;\n    dinerRowsRemaining -= 1;\n  } else {\n    reviewItems.push({ rowNumber, reason: 'unexpected-table-shape', detail: `Could not parse row with ${cells.length} cells.` });\n    continue;\n  }\n\n  if (!String(diner).trim()) {\n    reviewItems.push({ rowNumber, reason: 'missing-diner', detail: 'Diner value was empty.' });\n    continue;\n  }\n  if (!String(meal).trim()) {\n    reviewItems.push({ rowNumber, reason: 'missing-meal', detail: 'Meal value was empty.' });\n    continue;\n  }\n\n  const normalizedDate = normalizeDateAndWeekday(dateText);\n  if (!normalizedDate.monthDayText || !normalizedDate.weekdayText) {\n    reviewItems.push({ rowNumber, reason: 'missing-date-or-weekday', detail: 'Could not parse date + weekday.' });\n    continue;\n  }\n\n  const inferred = inferDate(source.receivedDate, normalizedDate.monthDayText, normalizedDate.weekdayText);\n  if (!inferred.ok) {\n    reviewItems.push({ rowNumber, reason: inferred.reason, detail: `Date/weekday inference failed for diner ${diner}.` });\n    continue;\n  }\n\n  entries.push({ diner: String(diner).trim(), date: inferred.isoDate, meal: String(meal).trim() });\n}\n\nconst skippedEntries = [];\nconst eventDrafts = [];\nfor (const entry of entries) {\n  const entryKey = buildEntryKey(entry);\n  if (processedEntryKeys.has(entryKey)) {\n    skippedEntries.push({ entry, reason: 'duplicate-entry' });\n    continue;\n  }\n\n  eventDrafts.push({\n    entryKey,\n    title: `Lunch — ${entry.diner}: ${entry.meal}`,\n    startDate: entry.date,\n    endDate: addOneDayIso(entry.date),\n    diner: entry.diner,\n    meal: entry.meal,\n  });\n}\n\nconst status = reviewItems.length > 0 ? 'review' : 'ready';\nreturn [{ json: { status, messageId, entries, reviewItems, skippedEntries, eventDrafts } }];"
+      },
+      "id": "7f05f16c-d95f-44c8-8215-4882f9114d52",
+      "name": "Parse and Plan",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "version": 2,
+            "leftValue": "",
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "132f2c18-621f-4f47-b040-e6d1e9aad951",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "review",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "68fa1f99-e35c-4af6-aa22-cb324f36f53c",
+      "name": "Needs Review?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        900,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={\n  \"status\": \"review\",\n  \"messageId\": $json.messageId,\n  \"reviewItems\": $json.reviewItems,\n  \"entries\": $json.entries,\n  \"skippedEntries\": $json.skippedEntries\n}"
+      },
+      "id": "1e18d4e3-c92b-4668-81dd-1496051d2efd",
+      "name": "Review Output",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1140,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "version": 2,
+            "leftValue": "",
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "8f02f68c-7f8f-43fb-bf35-7032041453bc",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "already-processed",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "bb59dc3e-9830-44ee-bab6-cfe1ebcc2d73",
+      "name": "Already Processed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1140,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={\n  \"status\": \"already-processed\",\n  \"messageId\": $json.messageId,\n  \"eventDrafts\": []\n}"
+      },
+      "id": "86640352-83f0-4044-b8ec-3df2cb8b2d48",
+      "name": "Already Processed Output",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1360,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const source = $input.first().json;\nconst drafts = Array.isArray(source.eventDrafts) ? source.eventDrafts : [];\n\nreturn drafts.map((draft) => ({\n  json: {\n    messageId: source.messageId,\n    entryKey: draft.entryKey,\n    title: draft.title,\n    startDate: draft.startDate,\n    endDate: draft.endDate,\n    diner: draft.diner,\n    meal: draft.meal,\n  },\n}));"
+      },
+      "id": "73fd5c99-332a-429c-a53c-f1a4ebfc95c4",
+      "name": "Expand Event Drafts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1360,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={\n  \"calendarId\": \"koorzenfamilie@gmail.com\",\n  \"summary\": $json.title,\n  \"start\": {\n    \"date\": $json.startDate\n  },\n  \"end\": {\n    \"date\": $json.endDate\n  },\n  \"description\": `Diner: ${$json.diner}\\nMeal: ${$json.meal}`,\n  \"entryKey\": $json.entryKey,\n  \"messageId\": $json.messageId\n}"
+      },
+      "id": "34d68b20-8848-4d8d-a9bd-44caf7c95613",
+      "name": "Build Calendar Payload",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1600,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={\n  \"status\": \"ready-for-calendar-create\",\n  \"messageId\": $json.messageId,\n  \"calendarRequest\": {\n    \"calendarId\": $json.calendarId,\n    \"summary\": $json.summary,\n    \"start\": $json.start,\n    \"end\": $json.end,\n    \"description\": $json.description\n  },\n  \"entryKey\": $json.entryKey\n}"
+      },
+      "id": "42c51bf6-a2ef-4a7f-9098-8f84ea78b90a",
+      "name": "Calendar Create Placeholder",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1840,
+        520
+      ]
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Sample Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sample Input": {
+      "main": [
+        [
+          {
+            "node": "Parse and Plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse and Plan": {
+      "main": [
+        [
+          {
+            "node": "Needs Review?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Needs Review?": {
+      "main": [
+        [
+          {
+            "node": "Review Output",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Already Processed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Already Processed?": {
+      "main": [
+        [
+          {
+            "node": "Already Processed Output",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Expand Event Drafts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Expand Event Drafts": {
+      "main": [
+        [
+          {
+            "node": "Build Calendar Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Calendar Payload": {
+      "main": [
+        [
+          {
+            "node": "Calendar Create Placeholder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "4fc1b49b-0838-4f58-b95d-f55160f35e8d",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "id": "lunch-email-to-calendar-scaffold",
+  "tags": []
+}

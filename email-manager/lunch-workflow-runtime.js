@@ -2,6 +2,12 @@
 
 const { buildProcessingPlan } = require('./lunch-email-processor');
 const {
+  buildFailedLabelCommands,
+  buildProcessedLabelCommands,
+  buildReviewLabelCommands,
+  resolveLabels,
+} = require('./gmail-label-commands');
+const {
   cloneState,
   markFailure,
   markMessageComplete,
@@ -9,22 +15,8 @@ const {
   markReviewRequired,
 } = require('./processing-state');
 
-const DEFAULT_LABELS = Object.freeze({
-  processed: 'n8n/lunch-processed',
-  review: 'n8n/lunch-review',
-  failed: 'n8n/lunch-failed',
-});
-
-function mergeLabels(inputLabels) {
-  return {
-    processed: inputLabels?.processed || DEFAULT_LABELS.processed,
-    review: inputLabels?.review || DEFAULT_LABELS.review,
-    failed: inputLabels?.failed || DEFAULT_LABELS.failed,
-  };
-}
-
 function planWorkflowRun(input) {
-  const labels = mergeLabels(input.labels);
+  const labels = resolveLabels(input.labels);
   const currentState = cloneState(input.state);
   const plan = buildProcessingPlan({
     messageId: input.messageId,
@@ -54,12 +46,7 @@ function planWorkflowRun(input) {
       state: nextState,
       reviewItems: plan.reviewItems,
       calendarCommands: [],
-      labelCommands: [
-        {
-          action: 'add',
-          labelName: labels.review,
-        },
-      ],
+      labelCommands: buildReviewLabelCommands(input.messageId, labels),
       summary: 'Message needs manual review before event creation.',
     };
   }
@@ -87,7 +74,7 @@ function planWorkflowRun(input) {
 }
 
 function completeWorkflowRun(input) {
-  const labels = mergeLabels(input.labels);
+  const labels = resolveLabels(input.labels);
   const baseState = cloneState(input.state);
   const messageId = String(input.messageId ?? '').trim();
   const totalEntryKeys = Array.isArray(input.totalEntryKeys) ? input.totalEntryKeys : [];
@@ -98,7 +85,7 @@ function completeWorkflowRun(input) {
     return {
       status: 'failed',
       state: baseState,
-      labelCommands: [{ action: 'add', labelName: labels.failed }],
+      labelCommands: buildFailedLabelCommands(messageId, labels),
       summary: 'Cannot finalize workflow run without a message ID.',
     };
   }
@@ -109,7 +96,7 @@ function completeWorkflowRun(input) {
     return {
       status: 'partial-failure',
       state: failedState,
-      labelCommands: [{ action: 'add', labelName: labels.failed }],
+      labelCommands: buildFailedLabelCommands(messageId, labels),
       summary: 'One or more event creates failed; message not marked processed.',
     };
   }
@@ -118,13 +105,12 @@ function completeWorkflowRun(input) {
   return {
     status: 'completed',
     state: completeState,
-    labelCommands: [{ action: 'add', labelName: labels.processed }],
+    labelCommands: buildProcessedLabelCommands(messageId, labels),
     summary: 'All event creates succeeded; message marked processed.',
   };
 }
 
 module.exports = {
-  DEFAULT_LABELS,
   planWorkflowRun,
   completeWorkflowRun,
 };

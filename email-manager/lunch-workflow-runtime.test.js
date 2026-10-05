@@ -57,6 +57,7 @@ const sampleHtml = `
 
   assert.equal(result.status, 'review');
   assert.equal(result.reviewItems.length > 0, true);
+  assert.equal(result.labelCommands[0].provider, 'gmail');
   assert.equal(result.labelCommands[0].labelName, 'n8n/lunch-review');
   assert.equal(result.state.reviewMessageIds.includes('msg-101'), true);
 }
@@ -96,6 +97,8 @@ const sampleHtml = `
   assert.equal(completion.status, 'completed');
   assert.equal(completion.state.processedMessageIds.includes('msg-200'), true);
   assert.equal(completion.state.reviewMessageIds.includes('msg-200'), false);
+  assert.equal(completion.labelCommands.length, 3);
+  assert.equal(completion.labelCommands[0].provider, 'gmail');
   assert.equal(completion.labelCommands[0].labelName, 'n8n/lunch-processed');
 }
 
@@ -117,6 +120,7 @@ const sampleHtml = `
   assert.equal(completion.state.processedMessageIds.includes('msg-300'), false);
   assert.equal(completion.state.processedEntryKeys.includes('a|2026-10-05|meal'), true);
   assert.equal(completion.state.failedMessageIds.includes('msg-300'), true);
+  assert.equal(completion.labelCommands[0].provider, 'gmail');
   assert.equal(completion.labelCommands[0].labelName, 'n8n/lunch-failed');
 }
 

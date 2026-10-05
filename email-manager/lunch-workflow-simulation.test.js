@@ -41,7 +41,7 @@ function simulateRun({ messageId, receivedDate, html, state, failEntryKey }) {
   }
 
   const createdEventKeys = [];
-  for (const draft of plan.eventDrafts) {
+  for (const draft of plan.pendingEvents) {
     if (draft.entryKey === failEntryKey) {
       continue;
     }
@@ -49,7 +49,7 @@ function simulateRun({ messageId, receivedDate, html, state, failEntryKey }) {
     createdEventKeys.push(draft.entryKey);
   }
 
-  const allCreated = createdEventKeys.length === plan.eventDrafts.length;
+  const allCreated = createdEventKeys.length === plan.pendingEvents.length;
   if (allCreated) {
     state.processedMessageIds.add(messageId);
   }
@@ -113,7 +113,7 @@ function simulateRun({ messageId, receivedDate, html, state, failEntryKey }) {
   });
 
   assert.equal(retry.plan.status, 'ready', 'retry should still proceed');
-  assert.equal(retry.plan.eventDrafts.length, 1, 'retry should attempt only the missing entry');
+  assert.equal(retry.plan.pendingEvents.length, 1, 'retry should attempt only the missing entry');
   assert.equal(retry.createdEventKeys.length, 1, 'retry should create the remaining event');
   assert.equal(state.processedMessageIds.size, 1, 'message should be marked processed after retry completes');
   assert.equal(state.processedEntryKeys.size, 3, 'all entries should be persisted after retry');

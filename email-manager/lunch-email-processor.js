@@ -38,7 +38,7 @@ function buildProcessingPlan(input) {
       status: 'review',
       reviewItems: [{ rowNumber: 0, reason: 'missing-message-id', detail: 'Missing Gmail message ID.' }],
       entries: [],
-      eventDrafts: [],
+      pendingEvents: [],
     };
   }
 
@@ -48,7 +48,7 @@ function buildProcessingPlan(input) {
       status: 'already-processed',
       reviewItems: [],
       entries: [],
-      eventDrafts: [],
+      pendingEvents: [],
     };
   }
 
@@ -58,7 +58,7 @@ function buildProcessingPlan(input) {
   });
 
   const processedEntryKeys = toSet(input.processedEntryKeys);
-  const eventDrafts = [];
+  const pendingEvents = [];
   const skippedEntries = [];
 
   for (const entry of parseResult.entries) {
@@ -74,7 +74,7 @@ function buildProcessingPlan(input) {
       continue;
     }
 
-    eventDrafts.push({
+    pendingEvents.push({
       entryKey,
       title: buildEventTitle(entry),
       startDate: entry.date,
@@ -90,7 +90,7 @@ function buildProcessingPlan(input) {
       reviewItems: parseResult.reviewItems,
       entries: parseResult.entries,
       skippedEntries,
-      eventDrafts,
+      pendingEvents,
     };
   }
 
@@ -99,7 +99,7 @@ function buildProcessingPlan(input) {
     reviewItems: [],
     entries: parseResult.entries,
     skippedEntries,
-    eventDrafts,
+    pendingEvents,
   };
 }
 

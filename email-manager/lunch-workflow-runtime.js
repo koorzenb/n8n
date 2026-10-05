@@ -69,7 +69,7 @@ function planWorkflowRun(input) {
     messageId: String(input.messageId ?? '').trim(),
     state: currentState,
     reviewItems: [],
-    calendarCommands: plan.eventDrafts.map((draft) => ({
+    calendarCommands: plan.pendingEvents.map((draft) => ({
       action: 'create_all_day_event',
       entryKey: draft.entryKey,
       calendarId: input.calendarId,

@@ -38,10 +38,10 @@ const sampleTable = `
 
   assert.equal(result.status, 'ready');
   assert.equal(result.reviewItems.length, 0);
-  assert.equal(result.eventDrafts.length, 3);
-  assert.equal(result.eventDrafts[0].title, 'Lunch — Adriaan: Chicken Fried Rice');
-  assert.equal(result.eventDrafts[0].startDate, '2026-10-05');
-  assert.equal(result.eventDrafts[0].endDate, '2026-10-06');
+  assert.equal(result.pendingEvents.length, 3);
+  assert.equal(result.pendingEvents[0].title, 'Lunch — Adriaan: Chicken Fried Rice');
+  assert.equal(result.pendingEvents[0].startDate, '2026-10-05');
+  assert.equal(result.pendingEvents[0].endDate, '2026-10-06');
 }
 
 {
@@ -54,7 +54,7 @@ const sampleTable = `
   });
 
   assert.equal(result.status, 'already-processed');
-  assert.equal(result.eventDrafts.length, 0);
+  assert.equal(result.pendingEvents.length, 0);
 }
 
 {
@@ -73,7 +73,7 @@ const sampleTable = `
   });
 
   assert.equal(result.status, 'ready');
-  assert.equal(result.eventDrafts.length, 2);
+  assert.equal(result.pendingEvents.length, 2);
   assert.equal(result.skippedEntries.length, 1);
   assert.equal(result.skippedEntries[0].reason, 'duplicate-entry');
 }

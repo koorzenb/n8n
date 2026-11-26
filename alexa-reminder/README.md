@@ -153,6 +153,21 @@ Expected: `Resolved profile "Your Full Name" to customerId: ...`
 
 ---
 
+## Announcements (`POST /announce`)
+
+Besides reminders, the service can play an Alexa announcement (a chime, then the text spoken) on a
+device or speaker group. The Gmail scraper (`C:\repos\kube\scraper`) uses it for bus notices.
+
+```
+POST http://127.0.0.1:3000/announce
+{ "text": "Bus Delayed 10-15 Minutes From Original Time", "device": "Everywhere" }
+```
+
+`text` is 1 to 250 characters; `device` is a name from `GET /devices`; optional `style` is
+`"announcement"` (chime, then text; default) or `"speak"` (just the text). `POST /reminder` also
+accepts an optional `device` (default `ALEXA_DEVICE_NAME`). Replies: 200 sent, 400 bad
+text, 404 unknown device, 502 Amazon refused, 503 not logged in yet.
+
 ## Step 7 — Build the n8n Workflow
 
 Open n8n at [http://localhost:5678](http://localhost:5678) and create a new workflow with the following nodes in order:

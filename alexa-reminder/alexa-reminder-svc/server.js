@@ -132,11 +132,16 @@ app.get('/devices', (req, res) => {
 });
 
 // Create a reminder
-// Body: { title: string, scheduledTime: string (ISO 8601), timeZone?: string }
+// Body: { title: string, scheduledTime: string (ISO 8601), timeZone?: string, device?: string }
+// device defaults to ALEXA_DEVICE_NAME; the profile's personId is only added for that default device.
 app.post('/reminder', (req, res) => {
   if (!ready) return res.status(503).json({ error: 'Alexa not ready — setup required' });
 
   const { title, scheduledTime, timeZone } = req.body;
+  const device = (req.body && req.body.device) || DEVICE_NAME;
+  if (req.body && req.body.device && !alexa.find(req.body.device)) {
+    return res.status(404).json({ error: `Unknown device "${req.body.device}"` });
+  }
   if (!title || !scheduledTime) {
     return res.status(400).json({ error: '"title" and "scheduledTime" are required' });
   }
@@ -146,7 +151,7 @@ app.post('/reminder', (req, res) => {
     return res.status(400).json({ error: `Invalid scheduledTime: "${scheduledTime}"` });
   }
 
-  const notification = alexa.createNotificationObject(DEVICE_NAME, 'Reminder', title, reminderTime.getTime(), 'ON', null);
+  const notification = alexa.createNotificationObject(device, 'Reminder', title, reminderTime.getTime(), 'ON', null);
   if (!notification) {
     return res.status(400).json({
       error: 'Could not create Alexa reminder notification',
@@ -154,15 +159,47 @@ app.post('/reminder', (req, res) => {
     });
   }
   if (timeZone) notification.timeZoneId = timeZone;
-  if (profileCustomerId) notification.personId = profileCustomerId;
+  if (profileCustomerId && device === DEVICE_NAME) notification.personId = profileCustomerId;
 
   alexa.createNotification(notification, (err, result) => {
     if (err) {
       console.error(`Failed to create reminder "${title}":`, err.message);
       return res.status(500).json({ error: err.message });
     }
-    console.log(`Reminder created: "${title}" at ${scheduledTime}`);
+    console.log(`Reminder created on "${device}" at ${scheduledTime}`);
     res.json({ success: true, result });
+  });
+});
+
+// Make a device or speaker group talk now.
+// Body: { text: string (1-250 chars), device: string (name from GET /devices),
+//         style?: 'announcement' (chime, then text; default) | 'speak' (just says the text) }
+// Used by the Gmail scraper (C:\repos\kube\scraper) for bus notices.
+app.post('/announce', (req, res) => {
+  if (!ready) return res.status(503).json({ error: 'Alexa not ready — setup required' });
+
+  const { text, device } = req.body || {};
+  const style = (req.body && req.body.style) || 'announcement';
+  if (style !== 'announcement' && style !== 'speak') {
+    return res.status(400).json({ error: '"style" must be "announcement" or "speak"' });
+  }
+  if (typeof text !== 'string' || !text.trim() || text.length > 250) {
+    return res.status(400).json({ error: '"text" must be 1 to 250 characters' });
+  }
+  if (typeof device !== 'string' || !device.trim()) {
+    return res.status(400).json({ error: '"device" is required (a name from GET /devices)' });
+  }
+  if (!alexa.find(device)) {
+    return res.status(404).json({ error: `Unknown device "${device}"` });
+  }
+
+  alexa.sendSequenceCommand(device, style, text.trim(), (err) => {
+    if (err) {
+      console.error(`${style} on "${device}" failed:`, err.message);
+      return res.status(502).json({ error: err.message });
+    }
+    console.log(`${style} sent to "${device}" (${text.trim().length} chars)`);
+    res.json({ success: true });
   });
 });
 
